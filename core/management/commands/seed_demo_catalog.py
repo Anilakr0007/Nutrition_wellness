@@ -77,7 +77,7 @@ class Command(BaseCommand):
                         "before publishing a real product."
                     ),
                     "price": item["price"],
-                    "stock_quantity": 0,
+                    "stock_quantity": 12,
                     "is_active": True,
                     "is_demo": True,
                 },

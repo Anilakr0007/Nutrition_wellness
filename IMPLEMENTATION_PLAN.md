@@ -105,12 +105,16 @@ Finalize constraints, deletion behavior, tax/shipping calculation, and stock res
 
 **Exit criteria:** a customer can add/update/remove items, complete the agreed checkout flow, and review the resulting order. Payment and order operations are tested with provider test credentials before production.
 
+**Implementation note:** the current build supports guest carts and guest checkout, optional customer accounts, guest-cart merging at login/sign-up, account addresses, a signed-in wishlist, account order history, and session/user-restricted order confirmations. Gateway integration was explicitly deferred; demo orders are marked non-saleable, while non-demo orders remain pending payment setup. No stock reservation, shipping calculation, or tax calculation is active.
+
 ### Phase 4 — Research, content, and support
 
 - Implement about/science/ingredient/research pages, blog articles, FAQs, policies, contact, and business enquiry forms.
 - Add admin publishing workflows and appropriate source/claim review for nutritional content.
 
 **Exit criteria:** content is manageable by authorized staff, forms validate and report success/failure, and research references are traceable.
+
+**Implementation note:** About, science, ingredient, journal, FAQ, contact, and policy-page routes are implemented with admin-managed content and publication/approval gates. Enquiries are stored in the admin for staff review. The optional `seed_demo_content` command adds clearly labelled placeholders and generic sample editorial only; it creates no ingredient claims or research citations. Legal pages remain placeholders, and outbound email is not configured.
 
 ### Phase 5 — Quality, launch, and maintenance
 

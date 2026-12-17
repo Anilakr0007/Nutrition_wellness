@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}Create account — Nutrition &amp; Wellness{% endblock %}
+
+{% block content %}
+  <section class="auth-page">
+    <p class="eyebrow"><span class="eyebrow-dot"></span> YOUR ACCOUNT</p>
+    <h1>Create an <span>account.</span></h1>
+    <p>Save addresses, view your order history, and keep a wishlist.</p>
+    {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    <form method="post" class="stacked-form">
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="form-field{% if field.errors %} field-error{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="field-help">{{ field.help_text|safe }}</div>{% endif %}
+          {% for error in field.errors %}<span class="field-error-text">{{ error }}</span>{% endfor %}
+        </div>
+      {% endfor %}
+      <button class="button button-primary" type="submit">Create account <span aria-hidden="true">↗</span></button>
+    </form>
+    <p class="auth-switch">Already have an account? <a href="{% url 'core:login' %}">Sign in</a></p>
+  </section>
+{% endblock %}

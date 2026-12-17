@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}FAQs — Nutrition &amp; Wellness{% endblock %}
+
+{% block content %}
+  <section class="page-heading">
+    <p class="eyebrow"><span class="eyebrow-dot"></span> CUSTOMER CARE</p>
+    <h1>Frequently asked <span>questions.</span></h1>
+    <p>Helpful information about the storefront and its current development status.</p>
+  </section>
+  <section class="faq-content">
+    {% if questions %}
+      {% for question in questions %}
+        <details class="faq-item">
+          <summary>{{ question.question }}</summary>
+          <div class="faq-answer">{{ question.answer|linebreaksbr }}</div>
+        </details>
+      {% endfor %}
+    {% else %}
+      <div class="catalog-placeholder"><p>Support information is being prepared. Please use the contact form if you need help.</p></div>
+    {% endif %}
+    <p class="faq-contact">Need more help? <a href="{% url 'core:contact' %}">Contact us</a>.</p>
+  </section>
+{% endblock %}

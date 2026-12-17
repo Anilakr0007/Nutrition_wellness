@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Contact — Nutrition &amp; Wellness{% endblock %}
+
+{% block content %}
+  <section class="page-heading">
+    <p class="eyebrow"><span class="eyebrow-dot"></span> GET IN TOUCH</p>
+    <h1>Start a <span>conversation.</span></h1>
+    <p>Send a general, professional, collaboration, distribution, or business enquiry.</p>
+  </section>
+  <section class="contact-page">
+    <div class="contact-intro">
+      <h2>How can we help?</h2>
+      <p>Your enquiry is saved for review by the team. Email notifications are not configured in this development build, so no automatic response is sent.</p>
+      <p>For health or treatment questions, contact a qualified healthcare professional.</p>
+    </div>
+    <div class="contact-form-panel">
+      {% include "partials/form.html" with form=form submit_label="Send enquiry" %}
+    </div>
+  </section>
+{% endblock %}

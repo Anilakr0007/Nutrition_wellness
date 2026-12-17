@@ -98,11 +98,41 @@
     </div>
   </section>
 
+  <section class="home-editorial" aria-labelledby="editorial-title">
+    <div class="section-heading-row">
+      <div>
+        <p class="eyebrow">KNOWLEDGE &amp; PERSPECTIVE</p>
+        <h2 id="editorial-title">Explore the thinking behind wellbeing.</h2>
+      </div>
+      <a class="text-link" href="{% url 'core:science' %}">Explore our science <span aria-hidden="true">↗</span></a>
+    </div>
+    {% if featured_articles %}
+      <div class="article-grid">
+        {% for article in featured_articles %}
+          <article class="article-card">
+            <p class="article-meta">{% if article.is_demo %}SAMPLE EDITORIAL{% else %}{{ article.published_at|date:"j F Y" }}{% endif %}</p>
+            <h3><a href="{{ article.get_absolute_url }}">{{ article.title }}</a></h3>
+            <p>{{ article.excerpt }}</p>
+            <a class="text-link" href="{{ article.get_absolute_url }}">Read article <span aria-hidden="true">↗</span></a>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="catalog-placeholder">
+        <p>Articles and research references will appear here after editorial review and approval.</p>
+        <a class="text-link" href="{% url 'core:blog' %}">Visit the journal <span aria-hidden="true">↗</span></a>
+      </div>
+    {% endif %}
+  </section>
+
   <section class="contact-strip" id="contact" aria-labelledby="contact-title">
     <div>
       <p class="eyebrow">THE JOURNEY STARTS HERE</p>
-      <h2 id="contact-title">A little more care, every day.</h2>
+      <h2 id="contact-title">Questions? We’re here to help.</h2>
     </div>
-    <p>Our product collection is taking shape. Check back soon as we build a thoughtful place for your wellness essentials.</p>
+    <div class="contact-copy">
+      <p>Reach out with a general question, professional enquiry, or collaboration idea. Enquiries are stored securely for the team to review.</p>
+      <a class="button button-primary" href="{% url 'core:contact' %}">Contact us <span aria-hidden="true">↗</span></a>
+    </div>
   </section>
 {% endblock %}

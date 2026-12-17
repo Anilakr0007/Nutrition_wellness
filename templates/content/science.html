@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Science &amp; ingredients — Nutrition &amp; Wellness{% endblock %}
+
+{% block content %}
+  <section class="page-heading">
+    <p class="eyebrow"><span class="eyebrow-dot"></span> EVIDENCE &amp; INGREDIENTS</p>
+    <h1>Research, with <span>context.</span></h1>
+    <p>Ingredient and research information is published only after editorial review. A study about an ingredient does not automatically establish the effect of a finished product.</p>
+  </section>
+  <section class="science-content">
+    <div class="section-heading-row">
+      <div><p class="eyebrow">THE INGREDIENTS</p><h2>Explore ingredient information.</h2></div>
+    </div>
+    {% if ingredients %}
+      <div class="ingredient-grid">
+        {% for ingredient in ingredients %}
+          <article class="ingredient-card">
+            <h3><a href="{{ ingredient.get_absolute_url }}">{{ ingredient.name }}</a></h3>
+            <p>{{ ingredient.summary }}</p>
+            <a class="text-link" href="{{ ingredient.get_absolute_url }}">Read ingredient details <span aria-hidden="true">↗</span></a>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="catalog-placeholder"><p>Ingredient information is being reviewed and will be published when approved.</p></div>
+    {% endif %}
+
+    <div class="section-heading-row science-references-heading">
+      <div><p class="eyebrow">APPROVED REFERENCES</p><h2>Research references.</h2></div>
+    </div>
+    {% if references %}
+      <div class="research-list">
+        {% for reference in references %}
+          <article class="research-row">
+            <div>
+              <p class="article-meta">{{ reference.source_name }}</p>
+              <h3>{{ reference.title }}</h3>
+              {% if reference.summary %}<p>{{ reference.summary }}</p>{% endif %}
+              {% if reference.citation %}<p class="citation">{{ reference.citation }}</p>{% endif %}
+              {% if reference.ingredients.all %}
+                <p class="reference-tags">
+                  {% for ingredient in reference.ingredients.all %}
+                    {% if ingredient.is_published %}
+                      <a href="{{ ingredient.get_absolute_url }}">{{ ingredient.name }}</a>
+                    {% else %}
+                      <span>{{ ingredient.name }}</span>
+                    {% endif %}
+                  {% endfor %}
+                </p>
+              {% endif %}
+            </div>
+            {% if reference.source_url %}
+              <a class="text-link" href="{{ reference.source_url }}" target="_blank" rel="noopener noreferrer">Open source <span aria-hidden="true">↗</span></a>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="catalog-placeholder"><p>No research references are published yet. Sources will be listed here after review.</p></div>
+    {% endif %}
+    <p class="science-disclaimer">Research summaries are informational, relate to their cited sources, and are not medical advice or a guarantee of product outcomes. Consult a qualified healthcare professional for personal health guidance.</p>
+  </section>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Journal — Nutrition &amp; Wellness{% endblock %}
+
+{% block content %}
+  <section class="page-heading">
+    <p class="eyebrow"><span class="eyebrow-dot"></span> THE JOURNAL</p>
+    <h1>Thoughts on <span>wellbeing.</span></h1>
+    <p>Editorial content is reviewed before publication. Read for general information, not personal medical advice.</p>
+  </section>
+  <section class="editorial-listing">
+    {% if articles %}
+      <div class="article-grid">
+        {% for article in articles %}
+          <article class="article-card">
+            <p class="article-meta">{% if article.is_demo %}SAMPLE EDITORIAL{% else %}{{ article.published_at|date:"j F Y" }}{% endif %}</p>
+            <h2><a href="{{ article.get_absolute_url }}">{{ article.title }}</a></h2>
+            <p>{{ article.excerpt }}</p>
+            <a class="text-link" href="{{ article.get_absolute_url }}">Read article <span aria-hidden="true">↗</span></a>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="catalog-placeholder"><p>No articles are published yet. Check back when reviewed editorial content is available.</p></div>
+    {% endif %}
+  </section>
+{% endblock %}

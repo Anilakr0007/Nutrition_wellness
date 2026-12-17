@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page.title }} — Nutrition &amp; Wellness{% endblock %}
+
+{% block content %}
+  <section class="page-heading">
+    <p class="eyebrow"><span class="eyebrow-dot"></span> INFORMATION</p>
+    <h1>{{ page.title }}</h1>
+    {% if page.intro %}<p>{{ page.intro }}</p>{% endif %}
+  </section>
+  <article class="editorial-body">
+    {% if page.is_placeholder %}
+      <div class="demo-notice" role="note">
+        <strong>Draft placeholder.</strong> This page is not a final legal, shipping, returns, or payment policy. Confirm and publish approved information before relying on it.
+      </div>
+    {% endif %}
+    {% if page.body %}<div class="prose">{{ page.body|linebreaksbr }}</div>{% endif %}
+  </article>
+{% endblock %}

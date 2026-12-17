@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Order history — Nutrition &amp; Wellness{% endblock %}
+
+{% block content %}
+  <section class="account-page">
+    <p class="eyebrow"><span class="eyebrow-dot"></span> YOUR ACCOUNT</p>
+    <h1>Order <span>history.</span></h1>
+    {% if orders %}
+      <div class="order-list">
+        {% for order in orders %}
+          <a class="order-row" href="{% url 'core:order_detail' order.public_id %}">
+            <span>{{ order.created_at|date:"j M Y" }}{% if order.is_demo %} · Demo{% endif %}</span>
+            <strong>₹{{ order.subtotal|floatformat:2 }}</strong>
+            <span class="order-status">{{ order.get_status_display }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-catalog">
+        <h2>No orders yet</h2>
+        <p>Orders placed while signed in will appear here.</p>
+        <a class="button button-primary" href="{% url 'core:shop' %}">Browse the catalog <span aria-hidden="true">↗</span></a>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

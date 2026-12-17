@@ -21,15 +21,29 @@
         </a>
         <nav class="site-nav" aria-label="Main navigation">
           <a href="{% url 'core:shop' %}">Shop</a>
-          <a href="{% url 'core:home' %}#approach">Our approach</a>
-          <a href="{% url 'core:home' %}#wellness">Wellbeing</a>
-          <a href="{% url 'core:home' %}#contact">Contact</a>
+          <a href="{% url 'core:science' %}">Science</a>
+          <a href="{% url 'core:blog' %}">Journal</a>
+          <a href="{% url 'core:about' %}">About</a>
         </nav>
-        <a class="header-cta" href="{% url 'core:shop' %}">Explore products <span aria-hidden="true">↗</span></a>
+        <div class="header-actions">
+          {% if user.is_authenticated %}
+            <a class="header-account-link" href="{% url 'core:account' %}">Account</a>
+          {% else %}
+            <a class="header-account-link" href="{% url 'core:login' %}">Sign in</a>
+          {% endif %}
+          <a class="header-cta" href="{% url 'core:cart' %}">Bag <span class="bag-count">{{ cart_item_count }}</span></a>
+        </div>
       </div>
     </header>
 
     <main id="main-content">
+      {% if messages %}
+        <div class="message-stack" role="status" aria-live="polite">
+          {% for message in messages %}
+            <p class="message message-{{ message.tags }}">{{ message }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
       {% block content %}{% endblock %}
     </main>
 
@@ -40,6 +54,20 @@
           <span class="brand-name">Nutrition<span>&amp;</span>Wellness</span>
         </a>
         <p>Thoughtful choices for a more balanced everyday.</p>
+        <nav class="footer-links" aria-label="Customer information">
+          <a href="{% url 'core:faq' %}">FAQs</a>
+          <a href="{% url 'core:contact' %}">Contact</a>
+          <a href="{% url 'core:content_page' 'shipping' %}">Shipping</a>
+          <a href="{% url 'core:content_page' 'returns' %}">Returns</a>
+          <a href="{% url 'core:content_page' 'privacy' %}">Privacy</a>
+          <a href="{% url 'core:content_page' 'terms' %}">Terms</a>
+          <a href="{% url 'core:content_page' 'payments' %}">Payments</a>
+        </nav>
+        {% if user.is_authenticated %}
+          <a class="footer-account-link" href="{% url 'core:account' %}">My account</a>
+        {% else %}
+          <a class="footer-account-link" href="{% url 'core:login' %}">Sign in</a>
+        {% endif %}
         <span class="footer-note">A wellness storefront in progress.</span>
       </div>
     </footer>

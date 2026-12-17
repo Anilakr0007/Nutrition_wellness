@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Wishlist — Nutrition &amp; Wellness{% endblock %}
+
+{% block content %}
+  <section class="account-page">
+    <p class="eyebrow"><span class="eyebrow-dot"></span> YOUR SAVED ITEMS</p>
+    <h1>Your <span>wishlist.</span></h1>
+    {% if items %}
+      <div class="product-grid wishlist-grid">
+        {% for item in items %}
+          <article class="product-card">
+            <a class="product-card-image" href="{{ item.product.get_absolute_url }}">
+              {% if item.product.image %}
+                <img src="{{ item.product.image.url }}" alt="{{ item.product.name }}">
+              {% else %}
+                <span class="product-art" aria-hidden="true">
+                  <span class="product-art-orbit"></span><span class="product-art-bottle"></span><span class="product-art-label"></span>
+                </span>
+              {% endif %}
+              {% if item.product.is_demo %}<span class="product-badge">Demo</span>{% endif %}
+            </a>
+            <div class="product-card-info">
+              <p class="product-category">{{ item.product.category.name }}</p>
+              <h3><a href="{{ item.product.get_absolute_url }}">{{ item.product.name }}</a></h3>
+              <p class="product-summary">{{ item.product.summary }}</p>
+              <div class="product-card-bottom">
+                <span class="product-price">₹{{ item.product.price|floatformat:2 }}</span>
+                <form method="post" action="{% url 'core:toggle_wishlist' item.product.slug %}">
+                  {% csrf_token %}<button class="text-button remove-link" type="submit">Remove</button>
+                </form>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-catalog">
+        <h2>No saved products yet</h2>
+        <p>Save products from their detail pages and they will show up here.</p>
+        <a class="button button-primary" href="{% url 'core:shop' %}">Explore products <span aria-hidden="true">↗</span></a>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

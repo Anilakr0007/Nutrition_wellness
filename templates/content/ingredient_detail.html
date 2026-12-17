@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}{{ ingredient.name }} — Ingredients{% endblock %}
+
+{% block content %}
+  <section class="page-heading">
+    <p class="eyebrow"><span class="eyebrow-dot"></span> INGREDIENT INFORMATION</p>
+    <h1>{{ ingredient.name }}</h1>
+    <p>{{ ingredient.summary }}</p>
+  </section>
+  <article class="editorial-body">
+    {% if ingredient.description %}<div class="prose">{{ ingredient.description|linebreaksbr }}</div>{% endif %}
+    <h2>Reviewed research references</h2>
+    {% if references %}
+      <div class="research-list">
+        {% for reference in references %}
+          <article class="research-row">
+            <div>
+              <p class="article-meta">{{ reference.source_name }}</p>
+              <h3>{{ reference.title }}</h3>
+              {% if reference.summary %}<p>{{ reference.summary }}</p>{% endif %}
+              {% if reference.citation %}<p class="citation">{{ reference.citation }}</p>{% endif %}
+            </div>
+            {% if reference.source_url %}<a class="text-link" href="{{ reference.source_url }}" target="_blank" rel="noopener noreferrer">Open source <span aria-hidden="true">↗</span></a>{% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted-copy">No approved references are currently published for this ingredient.</p>
+    {% endif %}
+    <p class="science-disclaimer">This information is for general education, not a medical recommendation. Ingredient research does not guarantee a finished product outcome.</p>
+  </article>
+{% endblock %}
