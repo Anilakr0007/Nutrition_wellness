@@ -1,10 +1,17 @@
+from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
-from django.contrib.auth.models import User
-from django.test import TestCase
+from django.contrib import admin
+from django.contrib.auth.models import Permission, User
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+from django.db.utils import OperationalError
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from .admin import OrderAdmin
 from .models import (
     Cart,
     CartItem,
@@ -16,8 +23,10 @@ from .models import (
     FAQ,
     Ingredient,
     Order,
+    OrderItem,
     Product,
     ResearchReference,
+    ReturnRequest,
     WishlistItem,
 )
 
@@ -35,6 +44,45 @@ class FoundationPageTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok"})
+
+    def test_readiness_endpoint_checks_database(self):
+        response = self.client.get(reverse("core:readiness"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {"status": "ok", "checks": {"database": "ok"}},
+        )
+
+    def test_readiness_endpoint_returns_unavailable_when_database_fails(self):
+        with (
+            self.assertLogs("core.views", level="ERROR"),
+            self.assertLogs("django.request", level="ERROR"),
+            patch("core.views.connection.cursor", side_effect=OperationalError),
+        ):
+            response = self.client.get(reverse("core:readiness"))
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(
+            response.json(),
+            {"status": "unavailable", "checks": {"database": "unavailable"}},
+        )
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=["testserver"])
+    def test_custom_not_found_page_is_served_in_production_mode(self):
+        response = self.client.get("/this-page-does-not-exist/")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertContains(response, "We couldn't find that page.", status_code=404)
+        self.assertNotContains(response, "Technical details", status_code=404)
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=["testserver"])
+    def test_csrf_failure_uses_safe_error_page(self):
+        client = Client(enforce_csrf_checks=True)
+        response = client.post(reverse("core:contact"), {})
+
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, "Your request was blocked", status_code=403)
 
 
 class CatalogPageTests(TestCase):
@@ -214,6 +262,26 @@ class ShoppingFlowTests(TestCase):
         data.update(overrides)
         return data
 
+    def create_delivered_order(self, **overrides):
+        order_data = {
+            "user": self.user,
+            "full_name": "Test Customer",
+            "email": "customer@example.com",
+            "address_line_1": "12 Example Road",
+            "city": "Pune",
+            "region": "Maharashtra",
+            "postal_code": "411001",
+            "country": "India",
+            "status": Order.Status.DELIVERED,
+            "payment_status": Order.PaymentStatus.PAID,
+            "subtotal": Decimal("500.00"),
+            "tracking_carrier": "Example Carrier",
+            "tracking_number": "TRACK-123",
+            "tracking_url": "https://carrier.example/track/TRACK-123",
+        }
+        order_data.update(overrides)
+        return Order.objects.create(**order_data)
+
     def test_account_pages_redirect_anonymous_visitors_to_sign_in(self):
         response = self.client.get(reverse("core:address_book"))
 
@@ -337,6 +405,149 @@ class ShoppingFlowTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+    def test_customer_can_view_tracking_and_submit_return_request(self):
+        order = self.create_delivered_order()
+        self.client.force_login(self.user)
+
+        detail_response = self.client.get(
+            reverse("core:order_detail", kwargs={"public_id": order.public_id})
+        )
+        self.assertContains(detail_response, "Example Carrier")
+        self.assertContains(detail_response, "TRACK-123")
+        self.assertContains(detail_response, "Request a return")
+
+        return_url = reverse(
+            "core:order_return_request",
+            kwargs={"public_id": order.public_id},
+        )
+        form_response = self.client.get(return_url)
+        self.assertContains(form_response, "Request a")
+        self.assertContains(form_response, "Item arrived damaged")
+        response = self.client.post(
+            return_url,
+            {"reason": ReturnRequest.Reason.DAMAGED, "details": "Outer box was damaged."},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("core:order_detail", kwargs={"public_id": order.public_id}),
+        )
+        return_request = ReturnRequest.objects.get(order=order)
+        self.assertEqual(return_request.status, ReturnRequest.Status.PENDING)
+        return_request.customer_message = "The team is reviewing your request."
+        return_request.internal_notes = "Internal follow-up only."
+        return_request.save()
+
+        updated_detail = self.client.get(
+            reverse("core:order_detail", kwargs={"public_id": order.public_id})
+        )
+        self.assertContains(updated_detail, "Pending review")
+        self.assertContains(updated_detail, "The team is reviewing your request.")
+        self.assertNotContains(updated_detail, "Internal follow-up only.")
+
+        duplicate_response = self.client.post(
+            return_url,
+            {"reason": ReturnRequest.Reason.OTHER, "details": "Second request."},
+        )
+        self.assertRedirects(
+            duplicate_response,
+            reverse("core:order_detail", kwargs={"public_id": order.public_id}),
+        )
+        self.assertEqual(ReturnRequest.objects.filter(order=order).count(), 1)
+
+    def test_return_requests_require_a_paid_delivered_non_demo_order(self):
+        unpaid_order = Order.objects.create(
+            user=self.user,
+            full_name="Test Customer",
+            email="customer@example.com",
+            address_line_1="12 Example Road",
+            city="Pune",
+            region="Maharashtra",
+            postal_code="411001",
+            country="India",
+            subtotal=Decimal("100.00"),
+        )
+        demo_order = self.create_delivered_order(
+            is_demo=True,
+            status=Order.Status.DEMO_ONLY,
+            payment_status=Order.PaymentStatus.NOT_APPLICABLE,
+        )
+        processing_order = self.create_delivered_order(
+            status=Order.Status.PROCESSING,
+            payment_status=Order.PaymentStatus.PAID,
+        )
+        self.client.force_login(self.user)
+
+        for order in (unpaid_order, demo_order, processing_order):
+            response = self.client.post(
+                reverse("core:order_return_request", kwargs={"public_id": order.public_id}),
+                {"reason": ReturnRequest.Reason.OTHER, "details": "Request."},
+            )
+            self.assertRedirects(
+                response,
+                reverse("core:order_detail", kwargs={"public_id": order.public_id}),
+            )
+
+        self.assertFalse(ReturnRequest.objects.exists())
+
+    def test_tracking_url_must_use_https(self):
+        order = self.create_delivered_order()
+        order.tracking_url = "http://carrier.example/track/TRACK-123"
+
+        with self.assertRaises(ValidationError):
+            order.full_clean()
+
+    def test_customer_cannot_request_return_for_another_users_order(self):
+        order = self.create_delivered_order(user=self.other_user)
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("core:order_return_request", kwargs={"public_id": order.public_id})
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_guest_return_request_is_limited_to_the_order_session(self):
+        session_key = self.client.session.session_key
+        order = self.create_delivered_order(
+            user=None,
+            session_key=session_key,
+        )
+        return_url = reverse(
+            "core:order_return_request",
+            kwargs={"public_id": order.public_id},
+        )
+
+        response = self.client.post(
+            return_url,
+            {"reason": ReturnRequest.Reason.OTHER, "details": "Packaging issue."},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("core:order_detail", kwargs={"public_id": order.public_id}),
+        )
+        self.assertTrue(ReturnRequest.objects.filter(order=order).exists())
+
+        other_client = self.client_class()
+        self.assertEqual(other_client.get(return_url).status_code, 404)
+
+    def test_unpaid_order_cannot_be_advanced_to_fulfillment(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                self.create_delivered_order(
+                    status=Order.Status.SHIPPED,
+                    payment_status=Order.PaymentStatus.NOT_CONFIGURED,
+                )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                self.create_delivered_order(
+                    is_demo=True,
+                    status=Order.Status.SHIPPED,
+                    payment_status=Order.PaymentStatus.PAID,
+                )
 
     def test_real_product_checkout_remains_pending_payment(self):
         self.client.force_login(self.user)
@@ -538,3 +749,204 @@ class EditorialAndSupportTests(TestCase):
             response.context["form"]["enquiry_type"].value(),
             Enquiry.EnquiryType.DISTRIBUTION,
         )
+
+
+class StaffReportingTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff_user = User.objects.create_user(
+            username="store-staff",
+            password="staff-password-123",
+            is_staff=True,
+        )
+        cls.limited_staff_user = User.objects.create_user(
+            username="limited-store-staff",
+            password="limited-staff-password-123",
+            is_staff=True,
+        )
+        required_permissions = Permission.objects.filter(
+            content_type__app_label="core",
+            codename__in=(
+                "view_order",
+                "view_returnrequest",
+                "view_enquiry",
+            ),
+        )
+        cls.staff_user.user_permissions.add(*required_permissions)
+        cls.customer = User.objects.create_user(
+            username="report-customer",
+            email="private-customer@example.com",
+            password="customer-password-123",
+        )
+
+    def create_order(self, **overrides):
+        order_data = {
+            "user": self.customer,
+            "full_name": "Private Customer",
+            "email": "private-customer@example.com",
+            "address_line_1": "Private Street",
+            "city": "Pune",
+            "region": "Maharashtra",
+            "postal_code": "411001",
+            "country": "India",
+            "status": Order.Status.DELIVERED,
+            "payment_status": Order.PaymentStatus.PAID,
+            "subtotal": Decimal("100.00"),
+            "paid_at": timezone.now(),
+        }
+        order_data.update(overrides)
+        return Order.objects.create(**order_data)
+
+    def test_staff_report_is_not_available_to_customers(self):
+        anonymous_response = self.client.get(reverse("core:staff_reports"))
+        self.assertEqual(anonymous_response.status_code, 302)
+
+        self.client.force_login(self.customer)
+        customer_response = self.client.get(reverse("core:staff_reports"))
+        self.assertEqual(customer_response.status_code, 302)
+
+        self.client.force_login(self.limited_staff_user)
+        with self.assertLogs("django.request", level="WARNING"):
+            limited_staff_response = self.client.get(reverse("core:staff_reports"))
+        self.assertEqual(limited_staff_response.status_code, 403)
+        admin_response = self.client.get(reverse("admin:index"))
+        self.assertNotContains(admin_response, "Store reports")
+
+    def test_staff_report_aggregates_only_recent_confirmed_non_demo_sales(self):
+        now = timezone.now()
+        paid_order = self.create_order(subtotal=Decimal("250.00"))
+        processing_order = self.create_order(
+            status=Order.Status.PROCESSING,
+            subtotal=Decimal("50.00"),
+        )
+        old_order = self.create_order(
+            subtotal=Decimal("999.00"),
+            paid_at=now - timedelta(days=45),
+        )
+        OrderItem.objects.create(
+            order=paid_order,
+            product_name="Everyday Nutrient",
+            sku="SKU-REPORT-1",
+            unit_price=Decimal("125.00"),
+            quantity=2,
+        )
+        OrderItem.objects.create(
+            order=processing_order,
+            product_name="Herbal Blend",
+            sku="SKU-REPORT-2",
+            unit_price=Decimal("50.00"),
+            quantity=1,
+        )
+        OrderItem.objects.create(
+            order=old_order,
+            product_name="Historical Item",
+            sku="SKU-OLD",
+            unit_price=Decimal("999.00"),
+            quantity=1,
+        )
+        refunded_order = self.create_order(
+            status=Order.Status.CANCELLED,
+            payment_status=Order.PaymentStatus.REFUNDED,
+            subtotal=Decimal("500.00"),
+        )
+        cancelled_order = self.create_order(
+            status=Order.Status.CANCELLED,
+            subtotal=Decimal("500.00"),
+        )
+        for order, product_name in (
+            (refunded_order, "Refunded Item"),
+            (cancelled_order, "Cancelled Item"),
+        ):
+            OrderItem.objects.create(
+                order=order,
+                product_name=product_name,
+                sku=f"SKU-{product_name.split()[0].upper()}",
+                unit_price=Decimal("500.00"),
+                quantity=1,
+            )
+        Order.objects.create(
+            user=self.customer,
+            full_name="Private Customer",
+            email="private-customer@example.com",
+            address_line_1="Private Street",
+            city="Pune",
+            region="Maharashtra",
+            postal_code="411001",
+            country="India",
+            status=Order.Status.AWAITING_PAYMENT,
+            payment_status=Order.PaymentStatus.NOT_CONFIGURED,
+            subtotal=Decimal("750.00"),
+        )
+        Order.objects.create(
+            user=None,
+            full_name="Demo Customer",
+            email="demo@example.com",
+            address_line_1="Demo Street",
+            city="Pune",
+            region="Maharashtra",
+            postal_code="411001",
+            country="India",
+            status=Order.Status.DEMO_ONLY,
+            payment_status=Order.PaymentStatus.NOT_APPLICABLE,
+            subtotal=Decimal("900.00"),
+            is_demo=True,
+        )
+        ReturnRequest.objects.create(
+            order=paid_order,
+            reason=ReturnRequest.Reason.OTHER,
+        )
+        ReturnRequest.objects.create(
+            order=processing_order,
+            reason=ReturnRequest.Reason.OTHER,
+            status=ReturnRequest.Status.APPROVED,
+        )
+        Enquiry.objects.create(
+            enquiry_type=Enquiry.EnquiryType.GENERAL,
+            name="Private Enquirer",
+            email="private-enquirer@example.com",
+            message="Private enquiry details.",
+        )
+        self.client.force_login(self.staff_user)
+
+        admin_response = self.client.get(reverse("admin:index"))
+        self.assertContains(admin_response, "Store reports")
+        response = self.client.get(reverse("core:staff_reports"), {"days": "7"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["metrics"]["paid_order_count"], 2)
+        self.assertEqual(
+            response.context["metrics"]["sales_total"],
+            Decimal("300.00"),
+        )
+        self.assertEqual(response.context["metrics"]["pending_return_count"], 1)
+        self.assertEqual(response.context["metrics"]["new_enquiry_count"], 1)
+        self.assertContains(response, "Everyday Nutrient")
+        self.assertContains(response, "Herbal Blend")
+        self.assertNotContains(response, "Historical Item")
+        self.assertNotContains(response, "Refunded Item")
+        self.assertNotContains(response, "Cancelled Item")
+        self.assertNotContains(response, "Private Customer")
+        self.assertNotContains(response, "private-customer@example.com")
+        self.assertNotContains(response, "Private enquiry details.")
+
+    def test_admin_records_payment_confirmation_time(self):
+        order = self.create_order(
+            status=Order.Status.AWAITING_PAYMENT,
+            payment_status=Order.PaymentStatus.NOT_CONFIGURED,
+            paid_at=None,
+        )
+        order.status = Order.Status.PAID
+        order.payment_status = Order.PaymentStatus.PAID
+
+        OrderAdmin(Order, admin.site).save_model(None, order, None, True)
+        order.refresh_from_db()
+
+        self.assertIsNotNone(order.paid_at)
+
+    def test_staff_report_restricts_period_to_supported_options(self):
+        self.client.force_login(self.staff_user)
+
+        response = self.client.get(reverse("core:staff_reports"), {"days": "999"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["period"], 30)

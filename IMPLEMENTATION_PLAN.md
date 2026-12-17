@@ -124,26 +124,78 @@ Finalize constraints, deletion behavior, tax/shipping calculation, and stock res
 
 **Exit criteria:** release checklist passes, no secrets are committed, backups and migrations are understood, and critical routes work in the deployed environment.
 
+**Implementation note:** Phase 5 has started with production configuration guards (secret key, hosts, and PostgreSQL), secure-cookie/HTTPS settings, WhiteNoise static serving, configurable SMTP and persistent media paths, console logging, database readiness checks, accessible production error pages, reduced-motion/focus-visible styling, a GitHub Actions quality workflow, and an operations runbook. Django deployment checks and tests cover these controls. A production deployment, real SMTP delivery, persistent media service, managed backup schedule/restore rehearsal, and production smoke test remain blocked on hosting/provider credentials and infrastructure choices.
+
+### Phase 6 — Order operations and customer self-service
+
+- Add staff-managed fulfillment statuses and carrier tracking details to orders.
+- Let customers review the current order status and shipment tracking while preserving existing account/session order access restrictions.
+- Allow one return request for delivered, payment-confirmed, non-demo orders; staff review and respond through Django admin.
+- Keep payment capture, refunds, return labels, and carrier integrations disabled until providers and policies are selected.
+
+**Exit criteria:** customers see only their own order/return information, tracking links are validated and secure, fulfillment cannot advance before payment confirmation, and staff can review requests without implying an automatic refund.
+
+**Implementation note:** Phase 6 now includes staff-managed fulfillment statuses and HTTPS tracking details, private account/session-scoped order details, and one staff-reviewed return request per delivered, payment-confirmed, non-demo order. Database constraints block fulfillment of unpaid orders and prevent demo orders from becoming saleable. Shipment details are entered manually; provider integrations, refund handling, and return labels remain deferred.
+
+### Phase 7 — Production commerce integrations and launch
+
+- Select and integrate a payment provider using its sandbox, idempotent callbacks, and verified webhook signatures; never store card data.
+- Configure shipping/tax rules, inventory reservation, and customer/order email delivery with explicit failure handling.
+- Deploy with the selected host, domain, PostgreSQL service, persistent media, backups, and monitoring.
+- Complete production smoke tests and confirm approved product, research, privacy, and returns content.
+
+**Exit criteria:** provider sandbox flows pass, duplicate/invalid payment events cannot alter orders, stock and order totals are reconciled, production backups are restorable, and all launch settings are verified.
+
+**Implementation note:** provider-specific Phase 7 work is not enabled. The owner confirmed that live payments are not wanted for now and that the catalog must remain demo-only until approved product data is supplied. Shipping/tax calculations and fulfillment remain disabled. The production host/domain, email/media/backup services, and production configuration are still unselected; the app must not be treated as able to accept or fulfill real orders.
+
+### Phase 8 — Analytics and growth
+
+- Provide authorized staff with aggregate sales, paid-order, product, enquiry, and return-request reporting.
+- Exclude demo, unpaid, cancelled, and refunded transactions from confirmed sales; do not expose customer contact details in reports.
+- Keep date ranges bounded and add marketing/discount features only after business rules and consent requirements are approved.
+
+**Exit criteria:** reports are staff-only, period filters are validated, sales are based on recorded payment confirmation, demo and non-paid orders are excluded, and no customer PII is exposed.
+
+**Implementation note:** the internal staff reports page is implemented with 7/30/90-day filters, paid sales and top-product aggregates, pending return counts, and enquiry counts. It contains no customer identifiers; payment timestamps are recorded when staff confirm a payment. Third-party analytics and marketing features remain deferred.
+
 ## 8. Quality and acceptance criteria
 
-- Home, shop, product, cart, account, and support pages are usable on mobile and desktop.
-- Semantic HTML, keyboard-accessible controls, visible focus states, useful labels, and meaningful image alt text are used.
-- Server-side validation is applied to all submitted data; authorization checks protect account, order, and admin data.
-- Passwords use Django's authentication system; CSRF protection, secure production cookies, HTTPS, and environment-managed secrets are configured.
-- Prices are stored/calculated using decimal-safe types and displayed consistently in INR.
-- Product availability, order totals, and order item prices are validated on the server, not trusted from browser input.
-- Tests cover core models, catalog/search/filter behavior, forms, permissions, cart actions, and the agreed checkout/order flow.
-- Health and nutrition information is factual, appropriately qualified, and reviewed against approved labels and evidence; the app does not present itself as a substitute for professional medical advice.
+### Local implementation audit
 
-## 9. Open decisions before implementation
+- **Responsive layout:** smoke-checked the home, shop, product, cart, contact, FAQ, and science pages at a 360 CSS-pixel mobile viewport with no horizontal overflow. Home, shop, product, contact, login, and signup were also checked at desktop width with no horizontal overflow. This is a targeted browser check, not exhaustive cross-device or cross-browser certification.
+- **Accessible structure:** sampled pages expose one primary heading, the tested images have `alt` attributes, and tested form controls have labels. The keyboard skip link reaches the main content, and visible focus styling is present. A full assistive-technology and accessibility audit remains outstanding.
+- **Validation and access control:** Django forms validate submitted data on the server; order, account, return, and staff-report access is covered by the application tests and ownership/permission checks.
+- **Authentication and deployment security:** Django authentication/password handling and CSRF protection are enabled. Production settings require an explicit secret, allowed hosts, PostgreSQL, HTTPS redirects, and secure cookies. Production configuration still needs real environment values and a deployed smoke test.
+- **Prices and order totals:** prices use `DecimalField`/`Decimal` and are displayed in INR. Checkout derives totals and order-item prices from database products rather than browser-submitted prices, and checks product availability server-side.
+- **Automated tests:** the Django suite covers catalog, forms, cart/checkout, customer order access, returns, and staff reporting. Latest full local run: 39 tests passed.
+- **Health-content review:** public ingredient/reference content is publication-gated and includes non-medical-advice context. Demo content is labelled and makes no product health claims. Approved labels, product copy, citations, policy text, and qualified review are not supplied, so factual/product-claim approval is a launch blocker.
 
-1. What are the approved product names, SKUs, descriptions, prices, images, and stock details?
-2. Is checkout required for the first release, and which payment and shipping providers should be used?
-3. Should users be able to check out as guests, or must they create an account?
-4. Which brand assets, fonts, colors, and product imagery may be used?
-5. Who will approve research references and health-related product claims?
-6. Which domain, hosting plan, database, email provider, and media-storage service are available?
+### Release acceptance still outstanding
 
-## 10. Suggested first implementation milestone
+- Select and configure payment, shipping/tax, email, hosting, persistent media, monitoring, and backup providers.
+- Perform production smoke tests and a backup-restore rehearsal against the selected services.
+- Replace every demo/placeholder product, policy, and brand asset with approved/licensed launch material.
+- Complete a full browser/device and accessibility review, including authenticated customer pages, using the final approved content and deployment.
 
-Start with Phase 1 and a small Phase 2 slice: shared responsive layout, home page, shop listing, and one complete product detail page backed by Django models/admin. This validates the visual direction and data model before investing in checkout or a large content catalog.
+The local application is a working development build, not a production-ready live store; Phase 7 launch criteria are not met until the above items are resolved.
+
+## 9. Open decisions and launch blockers
+
+| Decision | Current state | Needed before launch |
+|---|---|---|
+| Approved catalog | Owner confirmed the app must stay demo-only until approved product data is supplied. Existing demo products contain placeholder names/copy/prices and are visibly marked as demo. | Provide approved product names, SKUs, labels, descriptions, ingredients, safety/usage text, prices, stock, and licensed product images before enabling real products. |
+| Checkout and payment | Owner confirmed no live payments for now. Guest checkout and optional accounts exist; no payment is captured and real orders remain awaiting payment setup. | Keep payment capture disabled. If live checkout is later requested, select a provider and provide sandbox access through secure configuration. |
+| Shipping and tax | Owner left the rules undecided; no rate/tax calculation, carrier integration, or inventory reservation is active. | Keep calculations and fulfillment disabled until delivery regions, rates, tax rules, stock policy, and shipping provider are approved. |
+| Customer account policy | Guest checkout is supported; accounts are optional. Wishlist persistence is account-only. | Confirm these behaviors are acceptable for launch or specify changes. |
+| Brand assets | The app uses original text branding and CSS artwork; no production logo, fonts, or product imagery were supplied. | Provide owned/licensed brand assets, approved fonts/colors, and product/editorial images. |
+| Health/research review | Ingredient claims and references are not seeded; publishing is controlled through staff content workflows. | Assign a qualified reviewer and provide approved label/evidence sources before publishing claims. |
+| Legal and support content | Privacy, terms, shipping, returns, and payment pages are placeholders; outbound email is not configured. | Supply approved policies and customer-support contact details; select and configure an email provider. |
+| Hosting and operations | Owner selected “Other host/domain” rather than Render, but has not named the host or domain. Local development uses SQLite; production settings require PostgreSQL. | Specify the production host/domain, database, persistent media service, monitoring, backup schedule, and restore owner. Add credentials only through the host's secret manager/environment settings; do not send secrets in chat or commit them. |
+
+These are real business, compliance, and infrastructure inputs. They must not be inferred from the reference site or replaced with fabricated product, legal, or provider details.
+
+## 10. First implementation milestone
+
+**Status: completed locally.** The first milestone's shared responsive layout, home page, shop listing, and model-backed product detail page are implemented. Django admin supports catalog management, local setup/migrations and health endpoints are documented, and the development browser smoke checks and automated suite pass.
+
+The milestone is complete for development validation only. Replace demo content and resolve Section 9 decisions before treating the catalog or checkout as production-ready. Phases 1–8 have implementation work in this repository; provider-dependent Phase 7 launch work remains blocked as described above.

@@ -1,0 +1,8 @@
+{% extends "admin/base.html" %}
+
+{% block nav-global %}
+  {{ block.super }}
+  {% if perms.core.view_order and perms.core.view_returnrequest and perms.core.view_enquiry %}
+    <a href="{% url 'core:staff_reports' %}">Store reports</a>
+  {% endif %}
+{% endblock %}

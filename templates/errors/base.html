@@ -1,0 +1,19 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Something went wrong — Nutrition &amp; Wellness{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/site.css' %}">
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <main id="main-content" class="error-page" aria-labelledby="error-title">
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>{% block label %}REQUEST ERROR{% endblock %}</p>
+      <h1 id="error-title">{% block heading %}Something went wrong.{% endblock %}</h1>
+      <p>{% block description %}We couldn't complete that request. Please try again or return to the home page.{% endblock %}</p>
+      <a class="button button-primary" href="/">Return home <span aria-hidden="true">↗</span></a>
+    </main>
+  </body>
+</html>

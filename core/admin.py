@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.utils import timezone
 
 from .models import (
     Cart,
@@ -13,6 +14,7 @@ from .models import (
     OrderItem,
     Product,
     ResearchReference,
+    ReturnRequest,
     Wishlist,
     WishlistItem,
 )
@@ -51,10 +53,13 @@ class OrderAdmin(admin.ModelAdmin):
         "status",
         "payment_status",
         "subtotal",
+        "tracking_carrier",
+        "tracking_number",
+        "paid_at",
         "is_demo",
         "created_at",
     )
-    list_filter = ("status", "payment_status", "is_demo", "created_at")
+    list_filter = ("status", "payment_status", "is_demo", "paid_at", "created_at")
     search_fields = ("public_id", "full_name", "email")
     readonly_fields = (
         "public_id",
@@ -71,9 +76,40 @@ class OrderAdmin(admin.ModelAdmin):
         "country",
         "subtotal",
         "is_demo",
+        "paid_at",
+        "updated_at",
         "created_at",
     )
     inlines = (OrderItemInline,)
+
+    def save_model(self, request, obj, form, change):
+        if obj.payment_status == Order.PaymentStatus.PAID and obj.paid_at is None:
+            obj.paid_at = timezone.now()
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(ReturnRequest)
+class ReturnRequestAdmin(admin.ModelAdmin):
+    list_display = ("order", "status", "reason", "created_at", "updated_at")
+    list_filter = ("status", "reason", "created_at")
+    search_fields = ("order__public_id", "order__full_name", "order__email", "details")
+    readonly_fields = ("order", "reason", "details", "created_at", "updated_at")
+    fields = (
+        "order",
+        "reason",
+        "details",
+        "status",
+        "customer_message",
+        "internal_notes",
+        "created_at",
+        "updated_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(CustomerAddress)

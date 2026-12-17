@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Request a return — Nutrition &amp; Wellness{% endblock %}
+
+{% block content %}
+  <section class="account-page return-request-page">
+    <p class="eyebrow"><span class="eyebrow-dot"></span> ORDER SUPPORT</p>
+    <h1>Request a <span>return.</span></h1>
+    <p>Order {{ order.public_id }} · {{ order.created_at|date:"j M Y" }}</p>
+    <div class="payment-notice" role="note">
+      A return request is reviewed by staff. This form does not create a shipping label or issue a refund.
+    </div>
+    {% include "partials/form.html" with form=form submit_label="Send return request" %}
+    <a class="text-link" href="{% url 'core:order_detail' order.public_id %}">Back to order details <span aria-hidden="true">↗</span></a>
+  </section>
+{% endblock %}

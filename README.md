@@ -41,6 +41,16 @@ The site includes About, science/ingredient, journal, FAQ, contact, and policy-p
 
 To use PostgreSQL, set `DATABASE_URL` in `.env` to a PostgreSQL connection URL. Set `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, `DJANGO_ALLOWED_HOSTS`, and `DJANGO_CSRF_TRUSTED_ORIGINS` in the deployment environment before deploying. Never use the example development secret in production.
 
+Production mode requires a long random secret, explicit allowed hosts, and a PostgreSQL `DATABASE_URL`. WhiteNoise serves static files after `python manage.py collectstatic --noinput`. Set `DJANGO_MEDIA_ROOT` to persistent storage when uploaded media is enabled. SMTP configuration uses `DJANGO_EMAIL_*` environment variables; enquiry notifications are not wired up yet.
+
+See [OPERATIONS.md](OPERATIONS.md) for deployment, backup/restore, release-smoke-test, and maintenance procedures. Actual hosting resources, email credentials, persistent media, backup schedules, and domain settings still need environment-specific configuration.
+
+## Order operations
+
+Phase 6 adds staff-managed fulfillment statuses and HTTPS carrier tracking details, plus one return request per delivered, payment-confirmed, non-demo order. Staff enter shipment updates manually in Django admin. Return requests are reviewed there; they do not create labels or issue refunds. Guest access remains tied to the originating browser session.
+
+Staff with order, return-request, and enquiry view permissions can view aggregate sales and operations metrics at `/staff/reports/` or via the **Store reports** link in Django admin. Reports use confirmed payment timestamps and omit customer contact details. Phase 7's real payment, shipping, tax, email, and production-host integrations still require provider and infrastructure decisions.
+
 ## Project structure
 
 - `config/` — Django settings and ASGI/WSGI entry points
@@ -48,5 +58,6 @@ To use PostgreSQL, set `DATABASE_URL` in `.env` to a PostgreSQL connection URL. 
 - `templates/` — shared HTML templates
 - `static/` — CSS and other frontend assets
 - `media/` — uploaded product and category imagery (local development)
+- `OPERATIONS.md` — deployment and maintenance runbook
 
 See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the application roadmap.

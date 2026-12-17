@@ -1,7 +1,7 @@
 import uuid
 from decimal import Decimal
 
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, URLValidator
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -202,6 +202,9 @@ class Order(models.Model):
         AWAITING_PAYMENT = "awaiting_payment", "Awaiting payment setup"
         DEMO_ONLY = "demo_only", "Demo only — not for sale"
         PAID = "paid", "Paid"
+        PROCESSING = "processing", "Processing"
+        SHIPPED = "shipped", "Shipped"
+        DELIVERED = "delivered", "Delivered"
         CANCELLED = "cancelled", "Cancelled"
 
     class PaymentStatus(models.TextChoices):
@@ -233,21 +236,62 @@ class Order(models.Model):
         max_length=24,
         choices=Status.choices,
         default=Status.AWAITING_PAYMENT,
+        help_text="Do not advance beyond payment until a provider confirms payment.",
     )
     payment_status = models.CharField(
         max_length=24,
         choices=PaymentStatus.choices,
         default=PaymentStatus.NOT_CONFIGURED,
+        help_text="Only mark paid after confirmation from the payment provider.",
     )
     subtotal = models.DecimalField(max_digits=10, decimal_places=2)
     is_demo = models.BooleanField(default=False)
+    paid_at = models.DateTimeField(null=True, blank=True, editable=False)
+    tracking_carrier = models.CharField(max_length=100, blank=True)
+    tracking_number = models.CharField(max_length=120, blank=True)
+    tracking_url = models.URLField(blank=True, validators=[URLValidator(schemes=["https"])])
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    ~Q(is_demo=True)
+                    | Q(
+                        status="demo_only",
+                        payment_status="not_applicable",
+                    )
+                ),
+                name="demo_order_non_saleable",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    ~Q(status="demo_only")
+                    | Q(is_demo=True, payment_status="not_applicable")
+                ),
+                name="demo_status_requires_demo",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    ~Q(status__in=["paid", "processing", "shipped", "delivered"])
+                    | Q(payment_status="paid")
+                ),
+                name="fulfillment_requires_payment",
+            ),
+        ]
 
     def __str__(self):
         return f"Order {self.public_id}"
+
+    @property
+    def can_request_return(self):
+        return (
+            not self.is_demo
+            and self.status == self.Status.DELIVERED
+            and self.payment_status == self.PaymentStatus.PAID
+        )
 
 
 class OrderItem(models.Model):
@@ -273,6 +317,42 @@ class OrderItem(models.Model):
 
     def __str__(self):
         return f"{self.quantity} × {self.product_name}"
+
+
+class ReturnRequest(models.Model):
+    class Reason(models.TextChoices):
+        DAMAGED = "damaged", "Item arrived damaged"
+        INCORRECT_ITEM = "incorrect_item", "Received the wrong item"
+        OTHER = "other", "Other"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending review"
+        APPROVED = "approved", "Approved"
+        DECLINED = "declined", "Declined"
+        COMPLETED = "completed", "Completed"
+
+    order = models.OneToOneField(
+        Order,
+        on_delete=models.PROTECT,
+        related_name="return_request",
+    )
+    reason = models.CharField(max_length=24, choices=Reason.choices)
+    details = models.TextField(max_length=2000, blank=True)
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    customer_message = models.TextField(max_length=2000, blank=True)
+    internal_notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Return request for order {self.order.public_id}"
 
 
 class Ingredient(models.Model):

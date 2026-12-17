@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 
-from .models import CustomerAddress, Enquiry
+from .models import CustomerAddress, Enquiry, ReturnRequest
 
 
 class SignUpForm(UserCreationForm):
@@ -71,4 +71,13 @@ class EnquiryForm(forms.ModelForm):
         )
         widgets = {
             "message": forms.Textarea(attrs={"rows": 6}),
+        }
+
+
+class ReturnRequestForm(forms.ModelForm):
+    class Meta:
+        model = ReturnRequest
+        fields = ("reason", "details")
+        widgets = {
+            "details": forms.Textarea(attrs={"rows": 5}),
         }

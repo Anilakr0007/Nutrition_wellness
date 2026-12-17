@@ -1,16 +1,21 @@
+import logging
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib import messages
+from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import login
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.core.paginator import Paginator
-from django.db import transaction
-from django.db.models import Q
-from django.http import Http404, JsonResponse
+from django.db import DatabaseError, connection, transaction
+from django.db.models import Count, DecimalField, F, Q, Sum
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_http_methods
 
 from .cart import CartError, add_product, get_cart, merge_guest_cart, update_item_quantity
 from .forms import (
@@ -19,6 +24,7 @@ from .forms import (
     CartQuantityForm,
     CheckoutForm,
     EnquiryForm,
+    ReturnRequestForm,
     SignUpForm,
 )
 from .models import (
@@ -35,9 +41,13 @@ from .models import (
     OrderItem,
     Product,
     ResearchReference,
+    ReturnRequest,
     Wishlist,
     WishlistItem,
 )
+
+logger = logging.getLogger(__name__)
+
 
 def home(request):
     products = Product.objects.filter(is_active=True).select_related("category")[:4]
@@ -448,7 +458,7 @@ def checkout(request):
     )
 
 
-def order_detail(request, public_id):
+def _accessible_order(request, public_id):
     session_key = request.session.session_key
     if request.user.is_authenticated:
         order_scope = Q(user=request.user)
@@ -458,18 +468,145 @@ def order_detail(request, public_id):
         order_scope = Q(user__isnull=True, session_key=session_key)
     else:
         raise Http404
-    order = get_object_or_404(
+    return get_object_or_404(
         Order.objects.prefetch_related("items"),
         order_scope,
         public_id=public_id,
     )
-    return render(request, "orders/detail.html", {"order": order})
+
+
+def order_detail(request, public_id):
+    order = _accessible_order(request, public_id)
+    return_request = ReturnRequest.objects.filter(order=order).first()
+    return render(
+        request,
+        "orders/detail.html",
+        {"order": order, "return_request": return_request},
+    )
 
 
 @login_required
 def order_history(request):
     orders = request.user.orders.all()
     return render(request, "orders/history.html", {"orders": orders})
+
+
+@require_http_methods(["GET", "POST"])
+def order_return_request(request, public_id):
+    order = _accessible_order(request, public_id)
+    if not order.can_request_return:
+        messages.info(
+            request,
+            "Return requests are available for delivered, paid orders only.",
+        )
+        return redirect("core:order_detail", public_id=order.public_id)
+    if ReturnRequest.objects.filter(order=order).exists():
+        messages.info(request, "A return request already exists for this order.")
+        return redirect("core:order_detail", public_id=order.public_id)
+
+    form = ReturnRequestForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            order = Order.objects.select_for_update().get(pk=order.pk)
+            if not order.can_request_return:
+                form.add_error(
+                    None,
+                    "This order is no longer eligible for a return request.",
+                )
+            elif ReturnRequest.objects.filter(order=order).exists():
+                form.add_error(
+                    None,
+                    "A return request already exists for this order.",
+                )
+            else:
+                return_request = form.save(commit=False)
+                return_request.order = order
+                return_request.save()
+
+        if not form.errors:
+            messages.success(
+                request,
+                "Your return request was sent for staff review. This does not issue a refund.",
+            )
+            return redirect("core:order_detail", public_id=order.public_id)
+
+    return render(
+        request,
+        "orders/return_request.html",
+        {"order": order, "form": form},
+    )
+
+
+@staff_member_required
+@permission_required(
+    ("core.view_order", "core.view_returnrequest", "core.view_enquiry"),
+    raise_exception=True,
+)
+def staff_reports(request):
+    period_choices = {
+        7: "Last 7 days",
+        30: "Last 30 days",
+        90: "Last 90 days",
+    }
+    try:
+        period = int(request.GET.get("days", "30"))
+    except ValueError:
+        period = 30
+    if period not in period_choices:
+        period = 30
+
+    now = timezone.now()
+    start = now - timedelta(days=period)
+    paid_orders = Order.objects.filter(
+        is_demo=False,
+        payment_status=Order.PaymentStatus.PAID,
+        status__in=[
+            Order.Status.PAID,
+            Order.Status.PROCESSING,
+            Order.Status.SHIPPED,
+            Order.Status.DELIVERED,
+        ],
+        paid_at__gte=start,
+        paid_at__lte=now,
+    )
+    paid_metrics = paid_orders.aggregate(
+        order_count=Count("pk"),
+        sales_total=Sum("subtotal"),
+    )
+    top_products = (
+        OrderItem.objects.filter(order__in=paid_orders)
+        .values("product_name", "sku")
+        .annotate(
+            units_sold=Sum("quantity"),
+            sales_total=Sum(
+                F("unit_price") * F("quantity"),
+                output_field=DecimalField(max_digits=12, decimal_places=2),
+            ),
+        )
+        .order_by("-sales_total", "product_name")[:10]
+    )
+    metrics = {
+        "paid_order_count": paid_metrics["order_count"],
+        "sales_total": paid_metrics["sales_total"] or Decimal("0.00"),
+        "pending_return_count": ReturnRequest.objects.filter(
+            status=ReturnRequest.Status.PENDING,
+        ).count(),
+        "new_enquiry_count": Enquiry.objects.filter(
+            created_at__gte=start,
+            created_at__lte=now,
+        ).count(),
+    }
+    return render(
+        request,
+        "reports/staff_dashboard.html",
+        {
+            "metrics": metrics,
+            "period": period,
+            "period_choices": period_choices,
+            "period_label": period_choices[period],
+            "top_products": top_products,
+        },
+    )
 
 
 def about(request):
@@ -549,3 +686,40 @@ def contact(request):
 
 def health(request):
     return JsonResponse({"status": "ok"})
+
+
+def readiness(request):
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except DatabaseError:
+        logger.exception("Readiness database check failed.")
+        return JsonResponse(
+            {"status": "unavailable", "checks": {"database": "unavailable"}},
+            status=503,
+        )
+    return JsonResponse({"status": "ok", "checks": {"database": "ok"}})
+
+
+def _error_response(template_name, status):
+    return HttpResponse(render_to_string(template_name), status=status)
+
+
+def bad_request(request, exception=None):
+    return _error_response("errors/400.html", 400)
+
+
+def permission_denied(request, exception=None):
+    return _error_response("errors/403.html", 403)
+
+
+def csrf_failure(request, reason=""):
+    return _error_response("errors/403.html", 403)
+
+
+def page_not_found(request, exception=None):
+    return _error_response("errors/404.html", 404)
+
+
+def server_error(request):
+    return _error_response("errors/500.html", 500)

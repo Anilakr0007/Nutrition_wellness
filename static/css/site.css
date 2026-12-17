@@ -34,6 +34,11 @@ a {
   text-decoration: none;
 }
 
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
 .skip-link {
   position: absolute;
   z-index: 10;
@@ -1367,6 +1372,38 @@ h1 span {
   font-weight: 600;
 }
 
+.error-page {
+  display: grid;
+  min-height: min(70vh, 640px);
+  align-content: center;
+  justify-items: start;
+  width: min(760px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 5rem 0;
+}
+
+.error-page h1 {
+  max-width: 650px;
+  font-size: clamp(2.5rem, 7vw, 4.5rem);
+}
+
+.error-page > p:not(.eyebrow) {
+  max-width: 540px;
+  color: var(--ink-soft);
+  line-height: 1.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 .remove-link {
   color: #9c5844;
 }
@@ -1769,12 +1806,138 @@ h1 span {
   line-height: 1.8;
 }
 
+.shipment-tracking,
+.return-request-summary {
+  display: grid;
+  gap: 0.8rem;
+  margin-bottom: 2rem;
+  padding: 1.2rem;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.shipment-tracking p,
+.return-request-summary p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.76rem;
+  line-height: 1.6;
+}
+
+.shipment-tracking p {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.shipment-tracking p span,
+.return-request-summary p span {
+  color: var(--ink-soft);
+  font-size: 0.65rem;
+}
+
+.shipment-tracking strong,
+.return-request-summary strong {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.report-period-form {
+  display: flex;
+  align-items: end;
+  gap: 0.8rem;
+  margin: 1.5rem 0;
+}
+
+.report-period-form label {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--ink-soft);
+  font-size: 0.7rem;
+}
+
+.report-period-form select {
+  min-height: 48px;
+  padding: 0.7rem;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin: 2rem 0 3rem;
+}
+
+.report-card {
+  display: grid;
+  min-height: 125px;
+  align-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.report-card span {
+  color: var(--ink-soft);
+  font-size: 0.7rem;
+}
+
+.report-card strong {
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 3vw, 1.8rem);
+  overflow-wrap: anywhere;
+}
+
+.report-page > h2 {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+}
+
+.report-table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+  text-align: left;
+}
+
+.report-table caption {
+  padding: 1rem;
+  color: var(--ink-soft);
+  text-align: left;
+}
+
+.report-table th,
+.report-table td {
+  padding: 0.8rem 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.report-table thead th {
+  color: var(--ink-soft);
+  font-size: 0.66rem;
+  font-weight: 600;
+}
+
 .footer-account-link {
   color: rgba(248, 247, 241, 0.78);
   font-size: 0.7rem;
 }
 
 @media (max-width: 900px) {
+  .report-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .product-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1953,6 +2116,15 @@ h1 span {
 
   .address-list {
     grid-template-columns: 1fr;
+  }
+
+  .report-period-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .report-period-form select {
+    width: 100%;
   }
 
   .order-row {

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Store reports — Nutrition &amp; Wellness{% endblock %}
+
+{% block content %}
+  <section class="account-page report-page">
+    <p class="eyebrow"><span class="eyebrow-dot"></span> STAFF REPORTS</p>
+    <h1>Store <span>performance.</span></h1>
+    <p class="muted-copy">Reports include confirmed, non-demo sales only. Customer contact details are not shown.</p>
+
+    <form method="get" class="report-period-form">
+      <label for="report-days">Reporting period</label>
+      <select id="report-days" name="days">
+        {% for days, label in period_choices.items %}
+          <option value="{{ days }}"{% if days == period %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button class="button button-secondary" type="submit">Update report</button>
+    </form>
+
+    <div class="report-grid">
+      <article class="report-card">
+        <span>Confirmed sales · {{ period_label|lower }}</span>
+        <strong>₹{{ metrics.sales_total|floatformat:2 }}</strong>
+      </article>
+      <article class="report-card">
+        <span>Paid orders · {{ period_label|lower }}</span>
+        <strong>{{ metrics.paid_order_count }}</strong>
+      </article>
+      <article class="report-card">
+        <span>Pending return requests</span>
+        <strong>{{ metrics.pending_return_count }}</strong>
+      </article>
+      <article class="report-card">
+        <span>Enquiries · {{ period_label|lower }}</span>
+        <strong>{{ metrics.new_enquiry_count }}</strong>
+      </article>
+    </div>
+
+    <h2>Top products by confirmed sales</h2>
+    <div class="report-table-scroll">
+      <table class="report-table">
+        <caption>Product units and sales from paid, non-demo orders within {{ period_label|lower }}.</caption>
+        <thead>
+          <tr>
+            <th scope="col">Product</th>
+            <th scope="col">SKU</th>
+            <th scope="col">Units sold</th>
+            <th scope="col">Sales</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for product in top_products %}
+            <tr>
+              <th scope="row">{{ product.product_name }}</th>
+              <td>{{ product.sku }}</td>
+              <td>{{ product.units_sold }}</td>
+              <td>₹{{ product.sales_total|floatformat:2 }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4">No confirmed sales in this period.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}
