@@ -1,0 +1,23 @@
+<article class="product-card">
+  <a class="product-card-image" href="{{ product.get_absolute_url }}">
+    {% if product.image %}
+      <img src="{{ product.image.url }}" alt="{{ product.name }}" loading="lazy">
+    {% else %}
+      <span class="product-art product-art-{{ forloop.counter|default:1 }}" aria-hidden="true">
+        <span class="product-art-orbit"></span>
+        <span class="product-art-bottle"></span>
+        <span class="product-art-label"></span>
+      </span>
+    {% endif %}
+    {% if product.is_demo %}<span class="product-badge">Demo</span>{% endif %}
+  </a>
+  <div class="product-card-info">
+    <p class="product-category">{{ product.category.name }}</p>
+    <h3><a href="{{ product.get_absolute_url }}">{{ product.name }}</a></h3>
+    <p class="product-summary">{{ product.summary }}</p>
+    <div class="product-card-bottom">
+      <span class="product-price">₹{{ product.price|floatformat:2 }}</span>
+      <a class="product-arrow" href="{{ product.get_absolute_url }}" aria-label="View {{ product.name }}">↗</a>
+    </div>
+  </div>
+</article>

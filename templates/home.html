@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}Nutrition &amp; Wellness — Everyday wellbeing{% endblock %}
+
+{% block content %}
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="eyebrow-dot"></span> A more thoughtful way to feel well</p>
+      <h1 id="hero-title">Thoughtful nutrition.<br><span>Everyday wellbeing.</span></h1>
+      <p class="hero-description">
+        Discover a considered approach to wellness, where good choices begin
+        with clear information and care for the whole you.
+      </p>
+      <div class="hero-actions">
+        <a class="button button-primary" href="{% url 'core:shop' %}">Explore products <span aria-hidden="true">↗</span></a>
+        <a class="text-link" href="#wellness">Explore wellbeing <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="hero-note">
+        <span class="note-icon" aria-hidden="true">✳</span>
+        <p>Good health is personal. Your wellness journey should be, too.</p>
+      </div>
+    </div>
+    <div class="hero-art" role="img" aria-label="Abstract botanical shapes in warm, natural colors">
+      <div class="art-sun"></div>
+      <div class="art-orbit orbit-one"></div>
+      <div class="art-orbit orbit-two"></div>
+      <div class="art-leaf leaf-one"></div>
+      <div class="art-leaf leaf-two"></div>
+      <div class="art-leaf leaf-three"></div>
+      <div class="art-stem"></div>
+      <div class="art-caption"><span>01</span> ROOTED IN CARE</div>
+      <div class="art-seal"><span>WELLNESS<br>IN BALANCE</span></div>
+    </div>
+    <div class="hero-bottom">
+      <span>01 / A considered beginning</span>
+      <span>Made for everyday life <span aria-hidden="true">↓</span></span>
+    </div>
+  </section>
+
+  <section class="home-catalog" aria-labelledby="home-catalog-title">
+    <div class="section-heading-row">
+      <div>
+        <p class="eyebrow">A THOUGHTFUL COLLECTION</p>
+        <h2 id="home-catalog-title">Explore the catalog.</h2>
+      </div>
+      <a class="text-link" href="{% url 'core:shop' %}">Browse all products <span aria-hidden="true">↗</span></a>
+    </div>
+    {% if featured_products %}
+      <div class="product-grid">
+        {% for product in featured_products %}
+          {% include "partials/product_card.html" with product=product %}
+        {% endfor %}
+      </div>
+      {% if categories %}
+        <nav class="home-categories" aria-label="Shop by category">
+          <span>Browse by category</span>
+          {% for category in categories %}
+            <a href="{% url 'core:shop' %}?category={{ category.slug }}">{{ category.name }} <span aria-hidden="true">↗</span></a>
+          {% endfor %}
+        </nav>
+      {% endif %}
+    {% else %}
+      <div class="catalog-placeholder">
+        <p>The catalog is being prepared. Product details will appear here once they are added and approved.</p>
+        <a class="text-link" href="{% url 'core:shop' %}">Visit the catalog <span aria-hidden="true">↗</span></a>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="intro-section" id="approach" aria-labelledby="approach-title">
+    <div class="section-kicker"><span>OUR APPROACH</span><span class="kicker-line"></span><span>01 — 03</span></div>
+    <div class="intro-grid">
+      <h2 id="approach-title">Wellness is not one-size-fits-all.</h2>
+      <div class="intro-copy">
+        <p>We believe informed choices are the foundation of everyday wellbeing. Our goal is to make the journey feel clear, considered, and grounded in care.</p>
+        <a class="text-link" href="#wellness">What matters to us <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+    <div class="principles" id="wellness">
+      <article class="principle-card">
+        <span class="card-number">01</span>
+        <span class="principle-icon icon-leaf" aria-hidden="true">✳</span>
+        <h3>Rooted in nature</h3>
+        <p>Thoughtful attention to ingredients and the role they can play in daily wellbeing.</p>
+      </article>
+      <article class="principle-card">
+        <span class="card-number">02</span>
+        <span class="principle-icon icon-sun" aria-hidden="true">◉</span>
+        <h3>Guided by knowledge</h3>
+        <p>Clear information helps you make choices that feel right for your own needs.</p>
+      </article>
+      <article class="principle-card">
+        <span class="card-number">03</span>
+        <span class="principle-icon icon-heart" aria-hidden="true">♡</span>
+        <h3>Made for real life</h3>
+        <p>Wellness can be a collection of small, considered choices made every day.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="contact-strip" id="contact" aria-labelledby="contact-title">
+    <div>
+      <p class="eyebrow">THE JOURNEY STARTS HERE</p>
+      <h2 id="contact-title">A little more care, every day.</h2>
+    </div>
+    <p>Our product collection is taking shape. Check back soon as we build a thoughtful place for your wellness essentials.</p>
+  </section>
+{% endblock %}

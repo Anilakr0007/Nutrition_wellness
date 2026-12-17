@@ -1,2 +1,39 @@
-# Nutrition_wellness
-Nutrition and wellness play an important role in maintaining a healthy and balanced lifestyle. Eating nutritious foods, staying hydrated, exercising regularly, and getting enough sleep help improve physical and mental well-being. Making healthy food choices and following good daily habits can boost energy.
+# Nutrition & Wellness
+
+A Django-based starter for a responsive nutrition and wellness storefront.
+
+## Requirements
+
+- Python 3.12 or newer
+- PostgreSQL for a shared/production deployment (SQLite is used locally by default)
+
+## Local development
+
+In PowerShell:
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+python manage.py migrate
+python manage.py seed_demo_catalog
+python manage.py runserver
+```
+
+Open <http://127.0.0.1:8000/>. The health endpoint is <http://127.0.0.1:8000/health/>.
+Browse the catalog at <http://127.0.0.1:8000/shop/>. Manage products and categories at <http://127.0.0.1:8000/admin/> after creating a staff user with `python manage.py createsuperuser`.
+
+The sample catalog command creates clearly labelled demo products with illustrative prices and placeholder copy. Replace all demo fields with approved product information before launch. Product and category image uploads are supported; production deployments need persistent media storage.
+
+To use PostgreSQL, set `DATABASE_URL` in `.env` to a PostgreSQL connection URL. Set `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, `DJANGO_ALLOWED_HOSTS`, and `DJANGO_CSRF_TRUSTED_ORIGINS` in the deployment environment before deploying. Never use the example development secret in production.
+
+## Project structure
+
+- `config/` — Django settings and ASGI/WSGI entry points
+- `core/` — initial home and health views, routes, and foundation tests
+- `templates/` — shared HTML templates
+- `static/` — CSS and other frontend assets
+- `media/` — uploaded product and category imagery (local development)
+
+See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the application roadmap.
